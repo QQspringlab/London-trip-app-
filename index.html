@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>伦敦行程 · 3.16–3.21</title>
+    <!-- Tailwind CSS (轻量实用) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 添加一点自定义平滑字体 -->
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        /* 让滚动更顺畅 */
+        .overflow-y-auto { -webkit-overflow-scrolling: touch; }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <!-- 挂载点 -->
+    <div id="root"></div>
+
+    <!-- 加载依赖: React, ReactDOM, Babel (用于JSX), Lucide图标 -->
+    <script src="https://unpkg.com/react@18.2.0/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.23.5/babel.min.js"></script>
+    <!-- Lucide 图标库 UMD 版本 (暴露全局 lucide) -->
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+
+    <!-- 主应用代码 (使用 Babel 编译 JSX) -->
+    <script type="text/babel">
+        (function() {
+            // 从全局获取 React 和 lucide
+            const { useState } = React;
+            const {
+                MapPin, Clock, ChevronDown, ChevronUp, Info, Train,
+                Ticket, ShoppingBag, Music, Bus, Palette, Utensils,
+                Star, AlertCircle, Navigation
+            } = lucide;  // 解构所有需要的图标
+
+            // ─── 主题颜色 (与原始代码完全一致) ─────────────────────────────
+            const THEMES = {
+                rose:    { accent:'bg-rose-500',    light:'bg-rose-50',    text:'text-rose-600',    badge:'bg-rose-100 text-rose-700',    travel:'bg-rose-50 text-rose-700 border border-rose-200'    },
+                violet:  { accent:'bg-violet-500',  light:'bg-violet-50',  text:'text-violet-600',  badge:'bg-violet-100 text-violet-700',  travel:'bg-violet-50 text-violet-700 border border-violet-200'  },
+                emerald: { accent:'bg-emerald-500', light:'bg-emerald-50', text:'text-emerald-600', badge:'bg-emerald-100 text-emerald-700', travel:'bg-emerald-50 text-emerald-700 border border-emerald-200' },
+                amber:   { accent:'bg-amber-500',   light:'bg-amber-50',   text:'text-amber-600',   badge:'bg-amber-100 text-amber-700',   travel:'bg-amber-50 text-amber-700 border border-amber-200'   },
+                sky:     { accent:'bg-sky-500',     light:'bg-sky-50',     text:'text-sky-600',     badge:'bg-sky-100 text-sky-700',     travel:'bg-sky-50 text-sky-700 border border-sky-200'     },
+                teal:    { accent:'bg-teal-500',    light:'bg-teal-50',    text:'text-teal-600',    badge:'bg-teal-100 text-teal-700',    travel:'bg-teal-50 text-teal-700 border border-teal-200'    },
+            };
+
+            // ─── 地点类型图标 ───────────────────────────────────────────
+            const TYPE_INFO = {
+                museum:  { icon: <Palette size={13}/>,     label: 'Museum' },
+                shop:    { icon: <ShoppingBag size={13}/>, label: 'Shop' },
+                food:    { icon: <Utensils size={13}/>,    label: 'Food' },
+                show:    { icon: <Music size={13}/>,       label: 'Show' },
+                leisure: { icon: <Star size={13}/>,        label: 'Leisure' },
+            };
+
+            // ─── 行程数据 (直接从原始代码复制) ────────────────────────────
+            const DAYS = [
+                {
+                    id:1, color:'rose', dateZh:'3月16日', dateEn:'Mar 16', dayZh:'周一',
+                    theme:'切尔西 · Chelsea', themeEn:'Refined Living & Design Stationery',
+                    stops:[
+                        { time:'上午', name:'Papersmiths', type:'shop',
+                          address:'170 Pavilion Road, London SW1X 0AW',
+                          hours:'Mon–Sat  8:00–19:00', hoursZh:'周一至周六 8:00–19:00',
+                          note:'独立文具店，设计感笔记本与文具',
+                          mapUrl:'https://maps.google.com/?q=Papersmiths+170+Pavilion+Road+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'5 min walk',method:'walk'} },
+                        { time:'中午', name:'Granger & Co / Ice Cream Union', type:'food',
+                          address:'Pavilion Road, London SW1X 0AW',
+                          hours:'Check website for hours', hoursZh:'请查看官网',
+                          note:'Pavilion Road 上的午餐选择',
+                          mapUrl:'https://maps.google.com/?q=Granger+and+Co+Pavilion+Road+Chelsea+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'8 min walk',method:'walk'} },
+                        { time:'下午', name:'Anya Hindmarch — Café & Stores', type:'shop',
+                          address:'9 Pont St, London SW1X 9EJ',
+                          hours:'Mon–Sat 8:00–18:00  /  Sun 10:00–18:00', hoursZh:'周一至周六 8:00–18:00，周日 10:00–18:00',
+                          note:'Anya Café、Anya Life、The Bespoke Shop 三家概念店',
+                          mapUrl:'https://maps.google.com/?q=Anya+Hindmarch+9+Pont+Street+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'10 min walk',method:'walk'} },
+                        { time:'傍晚', name:'Duke of York Square', type:'leisure',
+                          address:'Duke of York Square, London SW3 4LY',
+                          hours:'Open daily', hoursZh:'全天开放',
+                          note:'精品店与咖啡馆，轻松漫步',
+                          mapUrl:'https://maps.google.com/?q=Duke+of+York+Square+London',
+                          ticketUrl:null, ticketNote:null, travelToNext:null },
+                    ],
+                },
+                {
+                    id:2, color:'violet', dateZh:'3月17日', dateEn:'Mar 17', dayZh:'周二',
+                    theme:'梅费尔 · Mayfair', themeEn:'High-End Shopping & Classic Stores',
+                    stops:[
+                        { time:'上午 10:00', name:'Liberty London', type:'shop',
+                          address:'Regent Street, London W1B 5AH',
+                          hours:'Mon–Sat 10:00–20:00  /  Sun 12:00–18:00', hoursZh:'周一至周六 10:00–20:00，周日 12:00–18:00',
+                          note:'都铎复兴风格百货，独特艺术选品',
+                          mapUrl:'https://maps.google.com/?q=Liberty+London+Regent+Street',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'15 min walk',method:'walk'} },
+                        { time:'中午', name:'Boxcar Baker & Deli', type:'food',
+                          address:'7A Wyndham Pl, London W1G 1PN',
+                          hours:'Mon–Fri 8:00–17:00  /  Wknd 9:00–18:00', hoursZh:'周一至周五 8:00–17:00，周末 9:00–18:00',
+                          note:'Marylebone 早午餐推荐',
+                          mapUrl:'https://maps.google.com/?q=Boxcar+Baker+Deli+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'10 min walk',method:'walk'} },
+                        { time:'下午', name:'The Row', type:'shop',
+                          address:'17-18 Old Bond Street, London W1S 4QT',
+                          hours:'Mon–Sat 10:00–18:00', hoursZh:'周一至周六 10:00–18:00',
+                          note:'极简奢华旗舰店',
+                          mapUrl:'https://maps.google.com/?q=The+Row+Old+Bond+Street+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'5 min walk',method:'walk'} },
+                        { time:'下午', name:'Browns Fashion', type:'shop',
+                          address:'24-27 South Molton Street, London W1K 5RD',
+                          hours:'Mon–Sat 10:00–19:00  /  Sun 12:00–18:00', hoursZh:'周一至周六 10:00–19:00，周日 12:00–18:00',
+                          note:'设计师买手店，精选单品',
+                          mapUrl:'https://maps.google.com/?q=Browns+Fashion+South+Molton+Street+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'10 min walk',method:'walk'} },
+                        { time:'傍晚', name:'Mercato Mayfair', type:'food',
+                          address:"St Mark's Church, 2 N Audley St, London W1K 6ZA",
+                          hours:'Daily 8:00–22:00', hoursZh:'每日 8:00–22:00',
+                          note:'教堂美食市集，晚餐首选',
+                          mapUrl:'https://maps.google.com/?q=Mercato+Mayfair+London',
+                          ticketUrl:null, ticketNote:null, travelToNext:null },
+                    ],
+                },
+                {
+                    id:3, color:'emerald', dateZh:'3月18日', dateEn:'Mar 18', dayZh:'周三',
+                    theme:'V&A 双馆日', themeEn:'South Kensington → Stratford',
+                    stops:[
+                        { time:'上午 10:00', name:'V&A Museum', type:'museum',
+                          address:'Cromwell Road, London SW7 2RL',
+                          hours:'Daily 10:00–17:45  (Fri till 22:00)', hoursZh:'每日 10:00–17:45（周五延长至 22:00）',
+                          note:'世界顶级装饰艺术博物馆。常设展免费；特展需购票',
+                          mapUrl:'https://maps.google.com/?q=Victoria+Albert+Museum+London',
+                          ticketUrl:'https://www.vam.ac.uk/visit',
+                          ticketNote:'常设展免费，特展需在官网购票',
+                          travelToNext:{time:'~1 hr via tube',method:'tube',line:'Circle / Hammersmith & City → Stratford'} },
+                        { time:'下午 13:30', name:'V&A Storehouse', type:'museum',
+                          address:'Queen Elizabeth Olympic Park, Stratford, London E20',
+                          hours:'Check vam.ac.uk/storehouse', hoursZh:'请提前查询官网开放时间',
+                          note:'藏品公开修复与展示的全新空间，建议提前预约',
+                          mapUrl:'https://maps.google.com/?q=V%26A+East+Storehouse+Queen+Elizabeth+Olympic+Park',
+                          ticketUrl:'https://www.vam.ac.uk/storehouse',
+                          ticketNote:'建议提前在官网预约时间段',
+                          travelToNext:{time:'5 min walk',method:'walk'} },
+                        { time:'傍晚', name:'Westfield Stratford City', type:'food',
+                          address:'Montfichet Rd, London E20 1EJ',
+                          hours:'Mon–Sat 10:00–21:00  /  Sun 12:00–18:00', hoursZh:'周一至周六 10:00–21:00，周日 12:00–18:00',
+                          note:'餐饮选择丰富，晚餐推荐',
+                          mapUrl:'https://maps.google.com/?q=Westfield+Stratford+City',
+                          ticketUrl:null, ticketNote:null, travelToNext:null },
+                    ],
+                },
+                {
+                    id:4, color:'amber', dateZh:'3月19日', dateEn:'Mar 19', dayZh:'周四',
+                    theme:'诺丁丘 + 华勒斯 + Hamilton', themeEn:'Notting Hill + Wallace Collection + West End',
+                    stops:[
+                        { time:'上午', name:'Layla Bakery + Portobello Road Market', type:'food',
+                          address:'Portobello Road, London W11',
+                          hours:'Market: Thu from ~9:00 (Antique Day)', hoursZh:'市集：周四约 9:00 起（古董日）',
+                          note:'开心果丹麦酥必点！古董市集 + 彩色排屋',
+                          mapUrl:'https://maps.google.com/?q=Portobello+Road+Market+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'~30 min via tube',method:'tube',line:'Circle / Hammersmith & City Line'} },
+                        { time:'中午', name:'Lunch near Portobello', type:'food',
+                          address:'Portobello Road area, London W11',
+                          hours:'Various', hoursZh:'各不相同',
+                          note:'推荐委内瑞拉炸大蕉汉堡或泰式炒河粉',
+                          mapUrl:'https://maps.google.com/?q=Portobello+Road+London+W11',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'~30 min via tube',method:'tube',line:'Head toward Baker Street area'} },
+                        { time:'下午 14:00', name:'The Wallace Collection', type:'museum',
+                          address:'Hertford House, Manchester Square, London W1U 3BN',
+                          hours:'Daily 10:00–17:00', hoursZh:'每日 10:00–17:00',
+                          note:'贵族宅邸中的世界级藏品。完全免费，无需预约！',
+                          mapUrl:'https://maps.google.com/?q=Wallace+Collection+Manchester+Square+London',
+                          ticketUrl:'https://www.wallacecollection.org',
+                          ticketNote:'完全免费，无需预约',
+                          travelToNext:{time:'~15 min via tube',method:'tube',line:'Baker St → Bakerloo Line → Victoria'} },
+                        { time:'傍晚 19:30 ⭐', name:'Hamilton — Victoria Palace Theatre', type:'show',
+                          address:'Victoria Street, London SW1E 5LA',
+                          hours:'Show: 19:30  (doors ~18:45)', hoursZh:'演出 19:30（建议 18:45 前到场）',
+                          note:'务必提前购票！提前预留晚餐时间',
+                          mapUrl:'https://maps.google.com/?q=Victoria+Palace+Theatre+London',
+                          ticketUrl:'https://hamiltonmusical.com/london/',
+                          ticketNote:'提前购票：官网 / ATG Tickets',
+                          travelToNext:null },
+                    ],
+                },
+                {
+                    id:5, color:'sky', dateZh:'3月20日', dateEn:'Mar 20', dayZh:'周五',
+                    theme:'泰晤士南岸', themeEn:'South Bank: British Art & Markets',
+                    stops:[
+                        { time:'上午 10:00', name:'Tate Britain', type:'museum',
+                          address:'Millbank, London SW1P 4RG',
+                          hours:'Daily 10:00–18:00', hoursZh:'每日 10:00–18:00',
+                          note:'1500年至今的英国艺术，免费入场，可留意免费导览',
+                          mapUrl:'https://maps.google.com/?q=Tate+Britain+Millbank+London',
+                          ticketUrl:'https://www.tate.org.uk/visit/tate-britain',
+                          ticketNote:'常设展免费，特展需购票',
+                          travelToNext:{time:'~20 min walk or bus',method:'walk',line:'沿泰晤士河步行或乘公交'} },
+                        { time:'中午', name:'Borough Market', type:'food',
+                          address:'8 Southwark Street, London SE1 1TL',
+                          hours:'Fri 10:00–18:00', hoursZh:'周五 10:00–18:00',
+                          note:'各国街头美食，周五全开放',
+                          mapUrl:'https://maps.google.com/?q=Borough+Market+London',
+                          ticketUrl:null, ticketNote:null,
+                          travelToNext:{time:'10 min walk',method:'walk'} },
+                        { time:'下午 (till 22:00)', name:'Tate Modern', type:'museum',
+                          address:'Bankside, London SE1 9TG',
+                          hours:'Daily 10:00–18:00  (Fri–Sat till 22:00)', hoursZh:'每日 10:00–18:00（周五六延长至 22:00）',
+                          note:'当代艺术，免费入场；周五可逛到晚上 22:00',
+                          mapUrl:'https://maps.google.com/?q=Tate+Modern+Bankside+London',
+                          ticketUrl:'https://www.tate.org.uk/visit/tate-modern',
+                          ticketNote:'常设展免费，特展需购票',
+                          travelToNext:null },
+                    ],
+                },
+                {
+                    id:6, color:'teal', dateZh:'3月21日', dateEn:'Mar 21', dayZh:'周六',
+                    theme:'备选一日游（二选一）', themeEn:'Choose Your Own Adventure',
+                    options:[
+                        {
+                            label:'A', name:'Greenwich', nameZh:'格林威治',
+                            stops:[
+                                { time:'上午', name:'Cutty Sark', type:'museum',
+                                  address:'King William Walk, London SE10 9HT',
+                                  hours:'Daily 10:00–17:00', hoursZh:'每日 10:00–17:00',
+                                  note:'世界著名帆船，历史感十足',
+                                  mapUrl:'https://maps.google.com/?q=Cutty+Sark+Greenwich+London',
+                                  ticketUrl:'https://www.rmg.co.uk/cutty-sark',
+                                  ticketNote:'需购票，可在官网预购',
+                                  travelToNext:{time:'5 min walk',method:'walk'} },
+                                { time:'上午', name:'Old Royal Naval College', type:'museum',
+                                  address:'King William Walk, London SE10 9NN',
+                                  hours:'Daily 10:00–17:00', hoursZh:'每日 10:00–17:00',
+                                  note:'彩绘厅（Painted Hall）是亮点',
+                                  mapUrl:'https://maps.google.com/?q=Old+Royal+Naval+College+Greenwich',
+                                  ticketUrl:'https://ornc.org',
+                                  ticketNote:'庭院免费；彩绘厅需购票',
+                                  travelToNext:{time:'5 min walk',method:'walk'} },
+                                { time:'中午', name:'Greenwich Market', type:'food',
+                                  address:'5B Greenwich Market, London SE10 9HZ',
+                                  hours:'Daily 10:00–17:30', hoursZh:'每日 10:00–17:30',
+                                  note:'周六小吃与手工艺品',
+                                  mapUrl:'https://maps.google.com/?q=Greenwich+Market+London',
+                                  ticketUrl:null, ticketNote:null,
+                                  travelToNext:{time:'15 min walk (uphill)',method:'walk'} },
+                                { time:'下午', name:'Royal Observatory Greenwich', type:'museum',
+                                  address:'Blackheath Ave, London SE10 8XJ',
+                                  hours:'Daily 10:00–17:00', hoursZh:'每日 10:00–17:00',
+                                  note:'踏上本初子午线，俯瞰伦敦天际线',
+                                  mapUrl:'https://maps.google.com/?q=Royal+Observatory+Greenwich',
+                                  ticketUrl:'https://www.rmg.co.uk/royal-observatory',
+                                  ticketNote:'需购票',
+                                  travelToNext:null },
+                            ],
+                        },
+                        {
+                            label:'B', name:'East London', nameZh:'东伦敦',
+                            stops:[
+                                { time:'上午 10:00', name:'Old Spitalfields Market', type:'shop',
+                                  address:'16 Horner Square, London E1 6EW',
+                                  hours:'Sat 10:00–18:00', hoursZh:'周六 10:00–18:00',
+                                  note:'独立设计师摊位与复古店铺',
+                                  mapUrl:'https://maps.google.com/?q=Old+Spitalfields+Market+London',
+                                  ticketUrl:null, ticketNote:null,
+                                  travelToNext:{time:'5 min walk',method:'walk'} },
+                                { time:'中午', name:'Msmokoloko (烤肉卷饼)', type:'food',
+                                  address:'Old Spitalfields Market, London E1 6EW',
+                                  hours:'Market hours (Sat)', hoursZh:'随市集开放',
+                                  note:'推荐烤肉卷饼',
+                                  mapUrl:'https://maps.google.com/?q=Old+Spitalfields+Market+London',
+                                  ticketUrl:null, ticketNote:null,
+                                  travelToNext:{time:'10 min walk',method:'walk'} },
+                                { time:'下午', name:'Brick Lane & Backyard Market', type:'shop',
+                                  address:'Brick Lane, London E1',
+                                  hours:'Sat: Backyard Market 11:00–18:00', hoursZh:'周六 Backyard Market 11:00–18:00',
+                                  note:'街头涂鸦、古着店和二手市场',
+                                  mapUrl:'https://maps.google.com/?q=Brick+Lane+London',
+                                  ticketUrl:null, ticketNote:null,
+                                  travelToNext:{time:'10 min walk',method:'walk'} },
+                                { time:'傍晚', name:'Shoreditch High Street', type:'leisure',
+                                  address:'Shoreditch High Street, London E1',
+                                  hours:'Shops vary; bars open late', hoursZh:'商店时间各异，酒吧营业至深夜',
+                                  note:'独立买手店（HAI 等）+ 丰富夜生活',
+                                  mapUrl:'https://maps.google.com/?q=Shoreditch+High+Street+London',
+                                  ticketUrl:null, ticketNote:null, travelToNext:null },
+                            ],
+                        },
+                    ],
+                },
+            ];
+
+            const TIPS = [
+                { emoji:'🎭', text:'《Hamilton》务必提前购票', link:'https://hamiltonmusical.com/london/', urgent:true },
+                { emoji:'🏛️', text:'V&A Storehouse 建议提前官网预约', link:'https://www.vam.ac.uk/storehouse', urgent:true },
+                { emoji:'🆓', text:'The Wallace Collection 完全免费，无需预约', link:null, urgent:false },
+                { emoji:'🌡️', text:'3月中旬气温 5–12°C，穿多层衣物，备雨具', link:null, urgent:false },
+                { emoji:'🚇', text:'使用 Contactless 银行卡或 Oyster Card 乘坐地铁公交', link:null, urgent:false },
+            ];
+
+            // ─── 子组件: TravelConnector ─────────────────────────────────
+            function TravelConnector({ travel, fromAddr, toAddr, t }) {
+                if (!travel) return null;
+                const Icon = travel.method === 'tube' ? Train : travel.method === 'bus' ? Bus : Navigation;
+                const directionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(fromAddr)}&destination=${encodeURIComponent(toAddr)}&travelmode=transit`;
+                return (
+                    <div className="flex items-center gap-2 py-1.5 pl-1">
+                        <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${t.travel}`}>
+                            <Icon size={11} className="shrink-0" />
+                            <span>{travel.time}</span>
+                            {travel.line && <span className="opacity-60 hidden sm:inline ml-1">· {travel.line}</span>}
+                        </div>
+                        <a
+                            href={directionsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-blue-500 font-semibold flex items-center gap-0.5 shrink-0"
+                        >
+                            <MapPin size={10} />Directions ↗
+                        </a>
+                    </div>
+                );
+            }
+
+            // ─── 子组件: StopCard ───────────────────────────────────────
+            function StopCard({ stop, t, isLast, nextAddr }) {
+                const [expanded, setExpanded] = useState(false);
+                const typeInfo = TYPE_INFO[stop.type] || TYPE_INFO.leisure;
+                return (
+                    <div className="flex gap-3">
+                        {/* 时间轴圆点 */}
+                        <div className="flex flex-col items-center w-4 shrink-0">
+                            <div className={`w-3.5 h-3.5 rounded-full ${t.accent} ring-2 ring-white shadow-sm mt-2 shrink-0 z-10`} />
+                            {!isLast && <div className="w-0.5 flex-1 bg-gray-200 mt-1" />}
+                        </div>
+
+                        {/* 卡片内容 */}
+                        <div className="flex-1 pb-2 min-w-0">
+                            <div className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full ${t.badge} mb-2`}>
+                                <Clock size={9} />{stop.time}
+                            </div>
+
+                            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                                <button
+                                    onClick={() => setExpanded(o => !o)}
+                                    className="w-full p-3.5 text-left flex items-start gap-3"
+                                >
+                                    <div className={`w-9 h-9 rounded-xl ${t.accent} flex items-center justify-center text-white shrink-0`}>
+                                        {typeInfo.icon}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="font-semibold text-gray-800 text-sm leading-snug">{stop.name}</p>
+                                        <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-0.5">
+                                            <MapPin size={9} className="shrink-0" />
+                                            <span className="truncate">{stop.address}</span>
+                                        </p>
+                                    </div>
+                                    <span className="text-gray-300 shrink-0 mt-1">
+                                        {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                    </span>
+                                </button>
+
+                                {expanded && (
+                                    <div className="px-3.5 pb-3.5 border-t border-gray-50 space-y-3 pt-3">
+                                        {/* 营业时间 */}
+                                        <div className="flex items-start gap-2">
+                                            <Clock size={13} className="text-gray-400 shrink-0 mt-0.5" />
+                                            <div className="text-xs">
+                                                <span className="font-semibold text-gray-700">Opening Hours</span>
+                                                <p className="text-gray-600 mt-0.5">{stop.hours}</p>
+                                                <p className="text-gray-400 mt-0.5">{stop.hoursZh}</p>
+                                            </div>
+                                        </div>
+                                        {/* 备注 */}
+                                        {stop.note && (
+                                            <div className="flex items-start gap-2">
+                                                <Info size={13} className="text-gray-400 shrink-0 mt-0.5" />
+                                                <p className="text-xs text-gray-600">{stop.note}</p>
+                                            </div>
+                                        )}
+                                        {/* 按钮 */}
+                                        <div className="flex flex-wrap gap-2">
+                                            <a href={stop.mapUrl} target="_blank" rel="noopener noreferrer"
+                                               className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-900 hover:bg-gray-700 text-white text-xs font-medium rounded-xl transition-colors">
+                                                <MapPin size={11} />View on Map
+                                            </a>
+                                            {stop.ticketUrl && (
+                                                <a href={stop.ticketUrl} target="_blank" rel="noopener noreferrer"
+                                                   className="inline-flex items-center gap-1.5 px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-medium rounded-xl transition-colors">
+                                                    <Ticket size={11} />Book / Tickets
+                                                </a>
+                                            )}
+                                        </div>
+                                        {/* 票务提示 */}
+                                        {stop.ticketNote && (
+                                            <p className="text-xs text-orange-600 flex items-center gap-1.5">
+                                                <AlertCircle size={11} className="shrink-0" />
+                                                {stop.ticketNote}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* 前往下一站 */}
+                            {stop.travelToNext && (
+                                <TravelConnector travel={stop.travelToNext} fromAddr={stop.address} toAddr={nextAddr||''} t={t} />
+                            )}
+                        </div>
+                    </div>
+                );
+            }
+
+            // ─── 主组件 ──────────────────────────────────────────────────
+            function LondonTripPlanner() {
+                const [activeDay, setActiveDay] = useState(0);
+                const [option6, setOption6] = useState('A');
+                const [showTips, setShowTips] = useState(false);
+
+                const day = DAYS[activeDay];
+                const t = THEMES[day.color];
+
+                const activeStops = day.options
+                    ? (day.options.find(o => o.label === option6)?.stops ?? [])
+                    : (day.stops ?? []);
+
+                return (
+                    <div className="min-h-screen bg-gray-50">
+                        <div className="max-w-md mx-auto min-h-screen flex flex-col">
+
+                            {/* ── 头部 ── */}
+                            <div className={`${t.accent} text-white px-5 pt-12 pb-16 relative overflow-hidden`}>
+                                <div className="absolute inset-0 opacity-10 pointer-events-none"
+                                     style={{background:'radial-gradient(circle at 85% 15%, white, transparent 60%)'}} />
+                                <p className="text-xs font-semibold opacity-75 tracking-widest uppercase mb-1">🇬🇧 London Trip Planner</p>
+                                <h1 className="text-2xl font-bold">16 – 21 March 2026</h1>
+                                <p className="text-sm opacity-70 mt-0.5">6 Days · Interactive Itinerary</p>
+                            </div>
+
+                            {/* ── 日期标签 ── */}
+                            <div className="px-4 -mt-6 mb-3 z-10 relative">
+                                <div className="bg-white rounded-2xl shadow-lg p-1.5 flex gap-1 overflow-x-auto">
+                                    {DAYS.map((d, i) => (
+                                        <button
+                                            key={d.id}
+                                            onClick={() => setActiveDay(i)}
+                                            className={`flex-1 shrink-0 flex flex-col items-center py-2 px-1 rounded-xl text-xs font-semibold transition-all ${
+                                                activeDay === i
+                                                    ? `${THEMES[d.color].accent} text-white shadow-sm`
+                                                    : 'text-gray-400 hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            <span className="text-sm font-bold leading-tight">{d.id}</span>
+                                            <span className="leading-tight opacity-80">{d.dateEn.slice(4)}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* ── 当日内容 ── */}
+                            <div className="flex-1 px-4 pb-8 overflow-y-auto">
+
+                                {/* 日卡片 */}
+                                <div className={`${t.light} rounded-2xl p-4 mb-4`}>
+                                    <div className="flex items-center gap-2 mb-1.5">
+                                        <span className={`${t.accent} text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm`}>
+                                            Day {day.id} · {day.dateZh} {day.dayZh}
+                                        </span>
+                                    </div>
+                                    <h2 className={`text-base font-bold ${t.text}`}>{day.theme}</h2>
+                                    <p className="text-xs text-gray-500 mt-0.5">{day.themeEn}</p>
+
+                                    {/* Day 6 选项切换 */}
+                                    {day.options && (
+                                        <div className="flex gap-2 mt-3">
+                                            {day.options.map(opt => (
+                                                <button
+                                                    key={opt.label}
+                                                    onClick={() => setOption6(opt.label)}
+                                                    className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                                                        option6 === opt.label
+                                                            ? `${t.accent} text-white shadow-md`
+                                                            : 'bg-white text-gray-500 border border-gray-200'
+                                                    }`}
+                                                >
+                                                    <span className="font-bold">{opt.label}：</span>{opt.nameZh}
+                                                    <span className={`block text-xs mt-0.5 ${option6 === opt.label ? 'opacity-70' : 'opacity-50'}`}>{opt.name}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* 时间线站点 */}
+                                <div>
+                                    {activeStops.map((stop, i) => (
+                                        <StopCard
+                                            key={`${activeDay}-${option6}-${i}`}
+                                            stop={stop}
+                                            t={t}
+                                            isLast={i === activeStops.length - 1}
+                                            nextAddr={i < activeStops.length - 1 ? activeStops[i+1].address : ''}
+                                        />
+                                    ))}
+                                </div>
+
+                                {/* 提示区 */}
+                                <div className="mt-4 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                                    <button
+                                        onClick={() => setShowTips(o => !o)}
+                                        className="w-full px-4 py-3.5 flex items-center justify-between text-sm font-semibold text-gray-700"
+                                    >
+                                        <span>💡 Tips & Reminders</span>
+                                        {showTips
+                                            ? <ChevronUp size={16} className="text-gray-400" />
+                                            : <ChevronDown size={16} className="text-gray-400" />}
+                                    </button>
+                                    {showTips && (
+                                        <div className="px-4 pb-4 space-y-3 border-t border-gray-50 pt-3">
+                                            {TIPS.map((tip, i) => (
+                                                <div key={i} className="flex items-start gap-3">
+                                                    <span className="text-xl leading-none shrink-0">{tip.emoji}</span>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className={`text-xs leading-relaxed ${tip.urgent ? 'text-orange-700 font-semibold' : 'text-gray-600'}`}>
+                                                            {tip.text}
+                                                        </p>
+                                                        {tip.link && (
+                                                            <a href={tip.link} target="_blank" rel="noopener noreferrer"
+                                                               className="text-xs text-blue-500 underline mt-0.5 inline-block">
+                                                                Official Website ↗
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                    {tip.urgent && <AlertCircle size={14} className="text-orange-500 shrink-0 mt-0.5" />}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="h-4" />
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // 渲染到 root
+            const root = ReactDOM.createRoot(document.getElementById('root'));
+            root.render(<LondonTripPlanner />);
+        })();
+    </script>
+</body>
+</html>
